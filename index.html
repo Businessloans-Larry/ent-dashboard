@@ -150,19 +150,7 @@ tr.grp td{background:var(--navy) !important;color:#fff;font:600 11px Inter,sans-
 /* Enterprise-tag revenue funded by other reps. Sits under the header on every
    tab. Styled as a slim read-out rather than a tile - it is context, not one of
    Larry's own numbers (11/6/26). */
-.otherbar{display:none;align-items:center;gap:12px;
-  background:#fff;border:1px solid var(--line);border-left:3px solid var(--gold);
-  border-radius:8px;padding:9px 14px;margin:8px 0 0;cursor:pointer;
-  transition:background .12s,border-color .12s}
-.otherbar:hover{background:#FFFCF4;border-color:var(--gold)}
-.otherbar .ob-k{font-size:9px;color:var(--slate);text-transform:uppercase;
-  letter-spacing:.06em;font-weight:700}
-.otherbar .ob-v{font-family:"DM Serif Display",Georgia,serif;font-size:19px;
-  color:var(--navy);line-height:1.1}
-.otherbar .ob-sub{font-size:10.5px;color:var(--slate);margin-top:1px}
-.otherbar .ob-go{margin-left:auto;font-size:11px;color:var(--navy);
-  font-weight:600;white-space:nowrap}
-/* click-through list of those deals */
+/* click-through list of the deals behind the funded-by-others tile */
 .ovl{display:none;position:fixed;inset:0;background:rgba(10,20,45,.45);z-index:90}
 .ovl.on{display:block}
 .ovlbox{position:absolute;top:4vh;left:50%;transform:translateX(-50%);
@@ -379,7 +367,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Nov 16, 2026 12:33 PM</span>
+      <span id="policy">data as of Nov 16, 2026 12:36 PM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -392,8 +380,6 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
     
   </div>
 </header>
-
-<div class="otherbar" id="otherbar" onclick="openOther()" title="Click to see the deals"></div>
 
 <div class="ovl" id="otherovl" onclick="if(event.target===this)closeOther()">
   <div class="ovlbox">
@@ -3348,33 +3334,23 @@ function renderProdStrips(){
 /* Independent of the range picker on purpose: this is a fixed year-to-date
    read-out, and the rows behind it are Renewal Business fundings that have no
    lead-created date in this funnel to filter on. */
-function renderOtherBar(){
-  const bar=document.getElementById('otherbar'); if(!bar) return;
-  const o=DATA.ent_other;
-  if(!o || !o.units){ bar.style.display='none'; return; }
-  bar.innerHTML='';
-  const c=el('div');
-  c.appendChild(el('div','ob-k',
-    'ENT new business funded by others · '+o.year+' YTD'));
-  c.appendChild(el('div','ob-v',
-    MONEY0(o.revenue)+'  ·  '+o.units+' deal'+(o.units===1?'':'s')));
-  c.appendChild(el('div','ob-sub',
-    MONEY0(o.funded_amount)+' originated · Direct Sales pipeline'+
-    (o.excluded_units ? '  (excludes '+o.excluded_units+' renewals, '+
-      MONEY0(o.excluded_revenue)+')' : '')));
-  bar.appendChild(c);
-  bar.appendChild(el('div','ob-go','View deals ›'));
-  bar.style.display='flex';
-}
-
 let OTHER_SORT={k:'fd',dir:-1};
-function openOther(){
+let OTHER_MONTH=null;          // which month the panel is scoped to
+function otherDeals(){
+  const o=DATA.ent_other; if(!o||!o.deals) return [];
+  return OTHER_MONTH ? o.deals.filter(d=>String(d.fd).startsWith(OTHER_MONTH))
+                     : o.deals;
+}
+function openOther(month){
   const o=DATA.ent_other; if(!o||!o.deals) return;
+  OTHER_MONTH = month || null;
+  const d=otherDeals();
   document.getElementById('ovltitle').textContent=
     'Enterprise new business funded by others';
   document.getElementById('ovlsub').textContent=
-    o.year+' YTD · Direct Sales · '+o.units+' deal'+(o.units===1?'':'s')+
-    ' · '+MONEY0(o.revenue)+' revenue';
+    (OTHER_MONTH ? label(OTHER_MONTH) : o.year+' YTD')+
+    ' · Direct Sales · '+d.length+' deal'+(d.length===1?'':'s')+
+    ' · '+MONEY0(d.reduce((a,x)=>a+(x.rev||0),0))+' revenue';
   drawOtherTable();
   document.getElementById('otherovl').classList.add('on');
 }
@@ -3387,7 +3363,7 @@ function drawOtherTable(){
     ['amt','Funded $','n'],['rev','Revenue','n'],['comm','Commission','n'],
     ['type','Type','t'],['lender','Lender','t'],['pipeline','Pipeline','t'],
     ['affiliate','Affiliate','t']];
-  const rows=o.deals.slice().sort((a,b)=>{
+  const rows=otherDeals().slice().sort((a,b)=>{
     const k=OTHER_SORT.k, d=OTHER_SORT.dir;
     const x=a[k], y=b[k];
     if(typeof x==='number'||typeof y==='number') return ((x||0)-(y||0))*d;
@@ -3452,7 +3428,7 @@ function renderGoals(){
     t.appendChild(el('div','v',MONEY0(rev)));
     t.appendChild(el('div','pct',d.length+' deal'+(d.length===1?'':'s')+
       (amt?' · '+MONEY0(amt)+' originated':'')));
-    t.onclick=openOther;
+    t.onclick=()=>openOther(cm);
     t.style.cursor='pointer';
     t.title='Click to see the deals';
     g.appendChild(t);
@@ -3791,7 +3767,7 @@ function render(){
   renderYTD(); renderPacing(); renderProdStrips(); renderGoals(); renderFunnel(); renderSourceFunnel(); renderProd();
   buildPnlControls(); renderPnl();
   buildMixControls(); renderMix();
-  renderDaily(); renderQuarters(); drawQuarterBars(); renderOtherBar(); stamp();
+  renderDaily(); renderQuarters(); drawQuarterBars(); stamp();
 }
 
 // The server decides whether to actually re-pull Zoho: opening the page checks
