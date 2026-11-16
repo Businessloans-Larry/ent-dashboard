@@ -199,6 +199,10 @@ tr.grp td{background:var(--navy) !important;color:#fff;font:600 11px Inter,sans-
 .tile .pace{font-size:9.5px;font-weight:600;margin-top:1px;display:flex;
   align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.goal{border-left-color:var(--green)}
+/* a goal tile with no target: gold rule, no progress bar (11/16/26) */
+.tile.goal.nogoal{border-left-color:var(--gold)}
+.tile.goal.nogoal .pct{margin-top:3px}
+.tile.goal.nogoal:hover{background:#FFFCF4}
 .tile.under{border-left-color:var(--alert);background:#FFF4F2}
 
 /* ---- industry analysis ---- */
@@ -375,7 +379,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Nov 10, 2026 3:22 PM</span>
+      <span id="policy">data as of Nov 16, 2026 12:20 PM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -3435,6 +3439,24 @@ function renderGoals(){
     t.appendChild(el('div','pct',p.toFixed(0)+'% of '+MONEY0(tgt)+' target'));
     g.appendChild(t);
   });
+  // Current month funded by somebody else. No target and no bar on purpose -
+  // it is not Larry's number to hit, it is what left the desk (11/16/26).
+  const eo=DATA.ent_other;
+  if(eo && eo.deals){
+    const cm=Object.keys(DATA.production).sort().slice(-1)[0];
+    const d=eo.deals.filter(x=>String(x.fd).startsWith(cm));
+    const rev=d.reduce((a,x)=>a+(x.rev||0),0);
+    const amt=d.reduce((a,x)=>a+(x.amt||0),0);
+    const t=el('div','tile goal nogoal');
+    t.appendChild(el('div','k',label(cm)+' · funded by others'));
+    t.appendChild(el('div','v',MONEY0(rev)));
+    t.appendChild(el('div','pct',d.length+' deal'+(d.length===1?'':'s')+
+      (amt?' · '+MONEY0(amt)+' originated':'')));
+    t.onclick=openOther;
+    t.style.cursor='pointer';
+    t.title='Click to see the deals';
+    g.appendChild(t);
+  }
   const goal=DATA.annual_goal;
   if(goal && goal.core){
     [['Core Goal',goal.core],['Stretch Goal',goal.stretch]].forEach(([nm,tgt])=>{
