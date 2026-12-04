@@ -367,7 +367,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Dec 4, 2026 3:06 PM</span>
+      <span id="policy">data as of Dec 4, 2026 3:08 PM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -415,7 +415,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
 
 <section>
   <h2>Revenue Pacing &amp; Goals</h2>
-  <p class="note">Commission revenue vs. monthly target</p>
+  <p class="note">Total revenue on term loans, commission revenue on lines of credit, vs. monthly target</p>
   <div class="tiles" id="goals"></div>
 </section>
 
@@ -3408,7 +3408,11 @@ function renderGoals(){
   const g=document.getElementById('goals'); g.innerHTML='';
   const ms=Object.keys(DATA.production).sort().slice(-2);
   ms.forEach(m=>{
-    const rev=DATA.production[m].commission_revenue||0;
+    // Monthly progress is on the SAME basis as the annual core/stretch goal:
+    // total revenue on term loans, commission revenue on LOCs. Was
+    // commission_revenue, which left the monthly tiles and the annual goal
+    // measuring two different things (Larry, 12/4/26).
+    const rev=DATA.production[m].goal_revenue ?? DATA.production[m].commission_revenue ?? 0;
     const tgt=DATA.targets?.[m] ?? DATA.target;
     const p=tgt?rev/tgt*100:0;
     const t=el('div','tile goal');
