@@ -367,7 +367,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Dec 11, 2026 11:20 AM</span>
+      <span id="policy">data as of Dec 11, 2026 11:46 AM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -3561,9 +3561,18 @@ function renderRenewMine(){
     if(sub) t.appendChild(el('div','pct',sub));
     g.appendChild(t);
   };
-  tile(r.year+' Renewal Revenue · my originations', MONEY0(r.revenue),
+  tile(r.year+' Renewal Revenue · mine', MONEY0(r.revenue),
        r.units+' renewal'+(r.units===1?'':'s')+' across '+
        r.businesses+' business'+(r.businesses===1?'':'es'));
+  // split by product: the LOC draws dominate the deal count and almost none of
+  // the money, so the two never share a counter (Larry, 12/11/26)
+  const t=r.by_type||{};
+  if(t.term) tile('· Term Loans', MONEY0(t.term.revenue),
+       t.term.units+' renewal'+(t.term.units===1?'':'s')+' · '+
+       MONEY0(t.term.amount)+' funded');
+  if(t.loc) tile('· Lines of Credit', MONEY0(t.loc.revenue),
+       t.loc.units+' draw'+(t.loc.units===1?'':'s')+' · '+
+       MONEY0(t.loc.amount)+' funded');
   tile('Renewal Volume Funded', MONEY0(r.amount),
        'on businesses I funded first');
   if(top) tile('Top Renewing Rep', top[0],
