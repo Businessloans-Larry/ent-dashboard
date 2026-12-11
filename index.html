@@ -367,7 +367,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Dec 11, 2026 11:46 AM</span>
+      <span id="policy">data as of Dec 11, 2026 11:56 AM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -3553,7 +3553,6 @@ function renderRenewMine(){
   const r=DATA.renewals_mine;
   if(!g||!r||!r.units){ if(sec)sec.hidden=true; return; }
   sec.hidden=false; g.innerHTML='';
-  const top=Object.entries(r.by_owner||{})[0];
   const tile=(k,v,sub,cls)=>{
     const t=el('div','tile goal nogoal'+(cls?' '+cls:''));
     t.appendChild(el('div','k',k));
@@ -3575,9 +3574,6 @@ function renderRenewMine(){
        MONEY0(t.loc.amount)+' funded');
   tile('Renewal Volume Funded', MONEY0(r.amount),
        'on businesses I funded first');
-  if(top) tile('Top Renewing Rep', top[0],
-       MONEY0(top[1].revenue)+' · '+top[1].units+
-       ' deal'+(top[1].units===1?'':'s'));
 }
 
 /* ---------- P&L ---------------------------------------------------------- */
