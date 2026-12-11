@@ -367,7 +367,7 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Dec 7, 2026 9:49 AM</span>
+      <span id="policy">data as of Dec 11, 2026 11:20 AM</span>
     </div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
@@ -423,6 +423,13 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <h2>Core Goal Revenue</h2>
   <p class="note">Total revenue on term loans, commission revenue on lines of credit</p>
   <div class="tiles" id="goalbasis"></div>
+</section>
+
+<section id="renewmine-sec" hidden>
+  <h2>Renewal Revenue from My Originations</h2>
+  <p class="note">Renewal Business funded this year on a business Larry funded first &middot;
+    matched on Tax ID &middot; total revenue, whoever closed the renewal</p>
+  <div class="tiles" id="renewmine"></div>
 </section>
 
 <section>
@@ -3536,6 +3543,34 @@ function renderGoalBasis(){
   }
 }
 
+/* ---------- renewal revenue off Larry's own originations ------------------
+   "How much renewal revenue came from deals I originally funded" (Larry,
+   12/11/26). build.renewals_mine() does the Tax ID match; this just renders
+   it, and hides the whole section when the raw pull has not run yet.        */
+function renderRenewMine(){
+  const sec=document.getElementById('renewmine-sec');
+  const g=document.getElementById('renewmine');
+  const r=DATA.renewals_mine;
+  if(!g||!r||!r.units){ if(sec)sec.hidden=true; return; }
+  sec.hidden=false; g.innerHTML='';
+  const top=Object.entries(r.by_owner||{})[0];
+  const tile=(k,v,sub,cls)=>{
+    const t=el('div','tile goal nogoal'+(cls?' '+cls:''));
+    t.appendChild(el('div','k',k));
+    t.appendChild(el('div','v',v));
+    if(sub) t.appendChild(el('div','pct',sub));
+    g.appendChild(t);
+  };
+  tile(r.year+' Renewal Revenue · my originations', MONEY0(r.revenue),
+       r.units+' renewal'+(r.units===1?'':'s')+' across '+
+       r.businesses+' business'+(r.businesses===1?'':'es'));
+  tile('Renewal Volume Funded', MONEY0(r.amount),
+       'on businesses I funded first');
+  if(top) tile('Top Renewing Rep', top[0],
+       MONEY0(top[1].revenue)+' · '+top[1].units+
+       ' deal'+(top[1].units===1?'':'s'));
+}
+
 /* ---------- P&L ---------------------------------------------------------- */
 let PNL_RANGE=null;
 function pnlEstimated(m,key){
@@ -3831,7 +3866,7 @@ function render(){
   if(!RANGE.length) RANGE=DATA.months.slice(-6);
   buildControls(); markPreset(OPENED_ON);
   OPENED_ON=null;
-  renderYTD(); renderPacing(); renderProdStrips(); renderGoals(); renderGoalBasis(); renderFunnel(); renderSourceFunnel(); renderProd();
+  renderYTD(); renderPacing(); renderProdStrips(); renderGoals(); renderGoalBasis(); renderRenewMine(); renderFunnel(); renderSourceFunnel(); renderProd();
   buildPnlControls(); renderPnl();
   buildMixControls(); renderMix();
   renderDaily(); renderQuarters(); drawQuarterBars(); stamp();
