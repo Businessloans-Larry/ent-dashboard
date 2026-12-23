@@ -178,7 +178,8 @@ tr.grp td{background:var(--navy) !important;color:#fff;font:600 11px Inter,sans-
 .tiles.strip.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:1500px){.tiles.strip{grid-template-columns:repeat(5,minmax(0,1fr))}
   .tiles.strip.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:1000px){.tiles.strip,.tiles.strip.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tiles.strip.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1000px){.tiles.strip,.tiles.strip.six,.tiles.strip.five{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.tiles.strip{grid-template-columns:repeat(2,1fr)}}
 .tile{background:var(--bg);border-radius:8px;padding:7px 9px;border-left:3px solid var(--cyan);min-width:0;overflow:hidden}
 .tile .k{font-size:9px;color:var(--slate);text-transform:uppercase;
@@ -339,9 +340,25 @@ code{font-family:var(--mono);font-size:12px;background:var(--bg);padding:1px 5px
 .tab{font:600 12.5px Inter,sans-serif;color:#A9C4E6;background:none;border:none;
   padding:6px 16px;border-radius:6px;cursor:pointer;transition:all .12s}
 .tab:hover{color:#fff}
+/* year switch: only there once a second year exists */
+#years[hidden]{display:none}
+#years .yr-btn{font:700 12.5px Inter,sans-serif;color:#A9C4E6;background:none;border:none;
+  padding:6px 13px;border-radius:6px;cursor:pointer}
+#years .yr-btn:hover{color:#fff}
+#years .yr-btn.on{background:var(--cyan);color:var(--navy)}
 .tab.on{background:#fff;color:var(--navy)}
+@media(max-width:760px){.tabs{flex-wrap:wrap}}
 /* P&L */
 #pnl-table td.lbl{min-width:250px}
+/* twelve months plus a total has to fit a laptop without scrolling */
+#renew-table td.lbl{min-width:158px}
+#renew-table th,#renew-table td{padding-left:4px;padding-right:7px}
+#renew-table td.num{font-size:11.5px}
+#renew-table tr.ind td.lbl{padding-left:20px;font-weight:400;color:var(--slate)}
+#renew-table tr.sum td{font-weight:700;color:var(--navy);border-top:1px solid var(--line)}
+#renew-table tr.spacer td{height:7px;padding:0;background:#fff !important}
+#renew-table td.up{color:#00693B;font-weight:600}
+#renew-table td.dn{color:#B3341F;font-weight:600}
 #pnl-table tr.ind td.lbl{padding-left:24px;font-weight:400;color:var(--slate)}
 #pnl-table tr.sum td,#mix-credit tr.sum td,#mix-band tr.sum td,#chan-perf tr.sum td,
 #lu-lost tr.sum td,#lu-uq tr.sum td{font-weight:700;color:var(--navy);border-top:1px solid var(--line)}
@@ -367,11 +384,13 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
   <div class="hdr-right">
     <div class="stamp">
       <b id="stamp">loading&hellip;</b>
-      <span id="policy">data as of Dec 23, 2026 4:42 PM</span>
+      <span id="policy">data as of Dec 23, 2026 5:34 PM</span>
     </div>
+    <div class="tabs" id="years" hidden></div>
     <div class="tabs">
       <button class="tab on" data-view="funnel" onclick="showView('funnel')">Funnel</button>
       
+      <button class="tab" data-view="renew" onclick="showView('renew')">Renewals</button>
       <button class="tab" data-view="mix" onclick="showView('mix')">Dashboard</button>
       <button class="tab" data-view="loss" onclick="showView('loss')">Loss &amp; Unqual</button>
       <button class="tab" data-view="sdr" onclick="showView('sdr')">SDR</button>
@@ -428,7 +447,8 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
 <section id="renewmine-sec" hidden>
   <h2>Renewal Revenue from My Originations</h2>
   <p class="note">Renewal Business funded this year on a business Larry funded first &middot;
-    matched on Tax ID &middot; total revenue, whoever closed the renewal</p>
+    matched on Tax ID &middot; total revenue, OnDeck lines at commission revenue,
+    whoever closed the renewal</p>
   <div class="tiles" id="renewmine"></div>
 </section>
 
@@ -490,6 +510,22 @@ td.est::after{content:" e";font-size:9px;vertical-align:super;opacity:.7}
 </section>
 
 </div><!-- /view-funnel -->
+
+<!-- Keep this ABOVE view-pnl. The P&L-free builds cut everything between
+     view-pnl and view-mix, and would take this tab with it. -->
+<div id="view-renew" style="display:none">
+  <section>
+    <h2 id="renew-title">Renewals</h2>
+    <p class="note">Renewals funded on businesses Larry funded first, whoever closed the
+      renewal &middot; matched on Tax ID</p>
+    <div class="tiles strip five" id="renew-tiles"></div>
+  </section>
+  <section>
+    <h2>Renewals by Month</h2>
+    <p class="note" id="renew-note"></p>
+    <div class="scroll"><table id="renew-table"></table></div>
+  </section>
+</div>
 
 <div id="view-pnl" style="display:none"></div>
 <div id="view-mix" style="display:none">
@@ -1002,6 +1038,41 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;
   if(x!=null)e.textContent=x;return e;};
 
 let DATA=null, RANGE=null, OPENED_ON=null;
+
+/* ---------- years ----------------------------------------------------------
+   ROOT is everything that was sent; DATA is the one year on screen. The current
+   year is ROOT itself and each closed year sits in ROOT.archive, built by the
+   same code as of its Dec 31. The switch hides itself until there are two years,
+   so nothing about the page changes before Jan 1 (Larry, 12/23/26).          */
+let ROOT=null, YEAR=null, VIEW='funnel';
+const yearsIn=d=>Object.keys(d.archive||{}).concat([d.ytd.year]).sort();
+// the month still being worked - a closed year has none
+const openMonth=()=>DATA.closed?undefined:DATA.pacing?.month;
+function setRoot(d){
+  ROOT=d;
+  const ys=yearsIn(d);
+  if(!ys.includes(YEAR)) YEAR=d.ytd.year;
+  DATA = YEAR===d.ytd.year ? d : d.archive[YEAR];
+}
+function pickYear(y){
+  if(y===YEAR) return;
+  YEAR=y; setRoot(ROOT);
+  // every range and picker belongs to the year it was set in
+  RANGE=MIX_RANGE=PNL_RANGE=null; OTHER_MONTH=null; POS_X=POS_X_KEY=null;
+  const lu=document.getElementById('lu-month'); if(lu) lu.innerHTML='';
+  closeOther();
+  render(); showView(VIEW);
+}
+function renderYears(){
+  const box=document.getElementById('years'); if(!box) return;
+  const ys=yearsIn(ROOT);
+  box.hidden = ys.length<2; box.innerHTML='';
+  ys.forEach(y=>{
+    const b=el('button','yr-btn'+(y===YEAR?' on':''),y);
+    b.onclick=()=>pickYear(y);
+    box.appendChild(b);
+  });
+}
 const CH_METRIC='leads';
 
 /* ---------- range aggregation ------------------------------------------- */
@@ -1122,7 +1193,7 @@ function renderFunnel(cfg){
   // only ever run inside a render, so clearing it at the end is safe.
   MSRC = cfg.metrics || null;
   const DR = cfg.drill || null;   // captured, so click handlers still have it
-  const months=RANGE, cm=DATA.pacing?.month;
+  const months=RANGE, cm=openMonth();
   const t=document.getElementById(cfg.table || 'funnel');
   if(!t) return;
   // Channel breakdown, loss/unqualified reasons and the trucking baseline are
@@ -1542,6 +1613,9 @@ function renderIndustry(){
   /* ---- signed vs unsigned gap ---- */
   const gapEl=document.getElementById('ind-gap');
   const SB=DATA.industry_baseline_signed, UB=DATA.industry_baseline_unsigned;
+  // cleared first: before a year has a finished month there is nothing to draw,
+  // and the last year viewed would otherwise stay on screen
+  { const g=document.getElementById('ind-gap'); if(g) g.innerHTML=''; }
   if(gapEl&&SB&&UB){
     const names=[...new Set([...Object.keys(SB.pct||{}),...Object.keys(UB.pct||{})])];
     const rows=names.map(n=>{
@@ -1563,12 +1637,14 @@ function renderIndustry(){
   }
 
   if(A) renderIndMovers(A);
+  else{ const mv=document.getElementById('ind-movers'); if(mv) mv.innerHTML=''; }
 }
 
 function renderIndMovers(R){
   const {IM,B,tot}=R;
   const el=document.getElementById('ind-movers');
-  if(!el||!B) return;
+  if(!el) return;
+  if(!B){ el.innerHTML=''; return; }   // January: no finished month to compare yet
   const comp=(DATA.complete_months||[]).filter(m=>IM.months[m]&&tot[m]!==undefined);
   const last=comp[comp.length-1];
   if(!last){ el.innerHTML=''; return; }
@@ -1624,8 +1700,10 @@ function renderPacing(){
   const y=DATA.ytd||{}, pc=DATA.pacing||{}, box=document.getElementById('pace');
   box.innerHTML='';
   document.getElementById('pace-title').textContent=
-    (pc.month?label(pc.month):'')+' Pacing';
-  document.getElementById('pace-note').textContent= pc.month
+    (pc.month?label(pc.month):'')+(DATA.closed?' Final':' Pacing');
+  document.getElementById('pace-note').textContent= DATA.closed
+    ? 'Full month · red = behind the '+DATA.ytd.year+' average'
+    : pc.month
     ? 'Projected full month from day '+pc.days_elapsed+' of '+pc.days_in_month+
       ' · red = behind the year-to-date average'
     : 'Current month run rate';
@@ -2511,7 +2589,7 @@ async function loadPosX(){
 
 function periodsFor(){
   const yr=DATA.ytd.year, all=Object.keys(DATA.mix.months).sort();
-  const cur=DATA.pacing?.month;
+  const cur=openMonth();
   const inYear=all.filter(m=>m.startsWith(yr));
   const out=[];
   if(cur && DATA.mix.months[cur]) out.push({label:label(cur),months:[cur],tag:'Current month'});
@@ -3213,7 +3291,7 @@ function renderSourceFunnel(){
   sel.onchange=()=>{ SRC_PICK=sel.value; renderSourceFunnel(); };
 
   const key=SRC_PICK.replace(/^↳ /,'');
-  const months=RANGE, cm=DATA.pacing?.month;
+  const months=RANGE, cm=openMonth();
   t.innerHTML='';
   const thead=el('thead'),hr=el('tr');
   hr.appendChild(el('th','lbl',SRC_PICK));
@@ -3324,8 +3402,10 @@ function renderProdStrips(){
 
   const pb=document.getElementById('ppace'); pb.innerHTML='';
   document.getElementById('ppace-title').textContent=
-    (pc.month?label(pc.month):'')+' Production Pacing';
-  document.getElementById('ppace-note').textContent= pc.month
+    (pc.month?label(pc.month):'')+(DATA.closed?' Production Final':' Production Pacing');
+  document.getElementById('ppace-note').textContent= DATA.closed
+    ? 'Full month · red = behind the '+DATA.ytd.year+' average'
+    : pc.month
     ? 'Projected full month from day '+pc.days_elapsed+' of '+pc.days_in_month+
       ' · red = behind the year-to-date average'
     : 'Current month run rate';
@@ -3576,6 +3656,90 @@ function renderRenewMine(){
        'on businesses I funded first');
 }
 
+/* ---------- Renewals tab --------------------------------------------------
+   Same rows as the three tiles above, laid out month by month (Larry,
+   12/23/26). High level on purpose: counts, volume, revenue, and the split
+   between term loans and credit lines.                                       */
+const RENEW_ROWS=[
+  ['all','units','Renewals Funded','sum',INT],
+  [null,'businesses','Businesses','ind',INT],
+  ['all','amount','Volume Funded','ind',MONEY0],
+  ['all','revenue','Renewal Revenue','sum',MONEY0],
+  [null,'change','Change vs Prior Month','ind',null],
+  [null,'','','spacer',null],
+  ['term','units','Term Loans','sum',INT],
+  ['term','amount','Volume','ind',MONEY0],
+  ['term','revenue','Revenue','ind',MONEY0],
+  [null,'','','spacer',null],
+  ['loc','units','Line of Credit Draws','sum',INT],
+  ['loc','amount','Volume','ind',MONEY0],
+  ['loc','revenue','Revenue','ind',MONEY0],
+];
+function renderRenewTab(){
+  const box=document.getElementById('renew-tiles'), t=document.getElementById('renew-table');
+  if(!box||!t) return;
+  const r=DATA.renewals_mine, yr=DATA.ytd.year, cur=openMonth();
+  document.getElementById('renew-title').textContent='Renewals '+yr+(DATA.closed?'':' Year to Date');
+  box.innerHTML=''; t.innerHTML='';
+  const note=document.getElementById('renew-note');
+  if(!r||!r.units){
+    note.textContent='No renewals have funded yet in '+yr+'.';
+    return;
+  }
+  const months=DATA.ytd.months, G=r.grid||{};
+  const at=(m,grp,k)=>(grp?G[m]?.[grp]?.[k]:G[m]?.[k])||0;
+  const done=months.filter(m=>m!==cur);
+  const tile=(k,v,sub)=>{
+    const d=el('div','tile'); d.appendChild(el('div','k',k));
+    d.appendChild(el('div','v',v)); if(sub) d.appendChild(el('div','pct',sub));
+    box.appendChild(d);
+  };
+  const avg=done.length?done.reduce((a,m)=>a+at(m,'all','revenue'),0)/done.length:null;
+  tile('Renewal Revenue',MONEY0(r.revenue),'total '+yr+(DATA.closed?'':' so far'));
+  tile('Renewals Funded',INT(r.units),INT(r.by_type.term.units)+' term loans · '+
+    INT(r.by_type.loc.units)+' line draws');
+  tile('Volume Funded',MONEY0(r.amount),MONEY0(r.by_type.term.amount)+' in term loans');
+  tile('Businesses Renewed',INT(r.businesses),'each counted once');
+  tile('Avg Revenue per Month',avg==null?'—':MONEY0(avg),
+    done.length+' completed month'+(done.length===1?'':'s'));
+  note.textContent='By funded date · total revenue, with OnDeck lines of credit at commission revenue'+
+    (cur?' · '+label(cur)+' is still in progress':'');
+
+  const th=el('thead'), hr=el('tr'); hr.appendChild(el('th','lbl',''));
+  months.forEach(m=>{
+    const h=el('th',null,short(m));
+    if(m===cur){ h.style.color='#00A855'; h.title='Month in progress'; }
+    hr.appendChild(h);
+  });
+  hr.appendChild(el('th','total',DATA.closed?yr+' Total':'YTD'));
+  th.appendChild(hr); t.appendChild(th);
+  const tb=el('tbody');
+  RENEW_ROWS.forEach(([grp,k,lab,cls,fmt])=>{
+    const tr=el('tr',cls);
+    if(cls==='spacer'){ const td=el('td'); td.colSpan=months.length+2;
+      tr.appendChild(td); tb.appendChild(tr); return; }
+    tr.appendChild(el('td','lbl',lab));
+    months.forEach((m,i)=>{
+      const td=el('td','num');
+      if(k==='change'){
+        const was = i ? at(months[i-1],'all','revenue') : r.prior_dec?.revenue;
+        const now = at(m,'all','revenue');
+        // a part month against a full one always reads as a collapse
+        if(m===cur || !was){ td.textContent='—';
+          if(m===cur) td.title='Compared once the month closes'; }
+        else{ const p=(now-was)/was*100;
+          td.textContent=(p>=0?'+':'')+p.toFixed(0)+'%'; td.classList.add(p>=0?'up':'dn'); }
+      }else{ const v=at(m,grp,k); td.textContent=v?fmt(v):'-'; }
+      tr.appendChild(td);
+    });
+    const tot = k==='change' ? '' : k==='businesses' ? INT(r.businesses)
+      : fmt(months.reduce((a,m)=>a+at(m,grp,k),0));
+    tr.appendChild(el('td','num total',tot));
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+}
+
 /* ---------- P&L ---------------------------------------------------------- */
 let PNL_RANGE=null;
 function pnlEstimated(m,key){
@@ -3588,11 +3752,14 @@ function renderPnl(){
   const P=DATA.pnl, t=document.getElementById('pnl-table');
   if(!P||!t) return;                 // absent in a P&L-free export
   t.innerHTML='';
+  // the Rock N Bowl note is about July 2026 and belongs on that year only
+  const n26=document.getElementById('pnl-note-2026');
+  if(n26) n26.style.display = DATA.ytd.year==='2026'?'':'none';
   const months=PNL_RANGE.filter(m=>P.months[m]);
   // The running month is excluded from the Total column: it carries a full
   // month of salary against partial revenue, so folding it in understates the
   // year. It joins the total once the month closes.
-  const cur=DATA.pacing?.month;
+  const cur=openMonth();
   const totalMonths=months.filter(m=>m!==cur);
   const dropped=months.length!==totalMonths.length;
 
@@ -3603,7 +3770,9 @@ function renderPnl(){
     if(m===cur){ th.style.color='#00A855'; th.title='Month in progress - excluded from Total'; }
     hr.appendChild(th);
   });
-  const tot=el('th','total', dropped
+  // In January the running month is the only month, so there is nothing to
+  // total yet - and no last closed month to name.
+  const tot=el('th','total', dropped && totalMonths.length
       ? 'Total · thru '+short(totalMonths[totalMonths.length-1])
       : 'Total');
   if(dropped) tot.title='Excludes '+label(cur)+', still in progress';
@@ -3790,8 +3959,9 @@ async function renderLoss(){
 }
 
 function showView(v){
+  VIEW=v;
   // any view may be absent in an export - set only what exists
-  [['view-funnel','funnel'],['view-pnl','pnl'],['view-mix','mix'],
+  [['view-funnel','funnel'],['view-renew','renew'],['view-pnl','pnl'],['view-mix','mix'],
    ['view-loss','loss'],['view-sdr','sdr'],['view-industry','industry']].forEach(([id,name])=>{
     const n=document.getElementById(id);
     if(n) n.style.display = v===name?'':'none';
@@ -3845,8 +4015,8 @@ function markPreset(name){
 
 /* ---------- shell -------------------------------------------------------- */
 function stamp(){
-  const dt=new Date(DATA.generated_at);
-  const sv=DATA._server;
+  const dt=new Date(ROOT.generated_at);
+  const sv=ROOT._server;
   let age='';
   if(sv){
     const m=Math.round(sv.age_seconds/60);
@@ -3862,6 +4032,7 @@ function stamp(){
     'press <b>Force refresh</b> for the latest push.';
 }
 function render(){
+  renderYears();
   if(!RANGE){                       // open on year-to-date
     RANGE=DATA.months.filter(m=>m.startsWith(DATA.ytd.year));
     if(!RANGE.length) RANGE=DATA.months.slice(-6);
@@ -3871,7 +4042,7 @@ function render(){
   if(!RANGE.length) RANGE=DATA.months.slice(-6);
   buildControls(); markPreset(OPENED_ON);
   OPENED_ON=null;
-  renderYTD(); renderPacing(); renderProdStrips(); renderGoals(); renderGoalBasis(); renderRenewMine(); renderFunnel(); renderSourceFunnel(); renderProd();
+  renderYTD(); renderPacing(); renderProdStrips(); renderGoals(); renderGoalBasis(); renderRenewMine(); renderRenewTab(); renderFunnel(); renderSourceFunnel(); renderProd();
   buildPnlControls(); renderPnl();
   buildMixControls(); renderMix();
   renderDaily(); renderQuarters(); drawQuarterBars(); stamp();
@@ -3907,8 +4078,8 @@ async function forceRefresh(){
   btn.classList.add('spin'); btn.disabled=true; txt.textContent='Refreshing…';
   try{
     const d=await load(true,true);            // force: skip the hourly gate
-    const changed=!DATA||d.generated_at!==DATA.generated_at;
-    DATA=d; render();
+    const changed=!ROOT||d.generated_at!==ROOT.generated_at;
+    setRoot(d); render();
     const sv=d._server||{};
     toast(sv.error ? 'Zoho pull failed — showing last good data'
       : changed ? 'Pulled fresh from Zoho at '+new Date(d.generated_at)
@@ -3972,7 +4143,7 @@ async function bootEncrypted(){
   const pass=sessionStorage.getItem('entpass');
   if(!pass){ unlockUI(''); return; }
   try{
-    DATA=await fetchEnc('data.enc', pass);
+    setRoot(await fetchEnc('data.enc', pass));
   }catch(e){
     sessionStorage.removeItem('entpass');
     unlockUI('That passphrase did not work.');
@@ -3988,14 +4159,14 @@ async function bootEncrypted(){
 // Data is baked in at build time, so this file works straight off disk.
 (function(){
   if(window.ENT_ENCRYPTED){ bootEncrypted(); return; }
-  try{ DATA=JSON.parse(document.getElementById('seed').textContent); }
+  try{ setRoot(JSON.parse(document.getElementById('seed').textContent)); }
   catch(e){ document.getElementById('stamp').innerHTML='<span class="err">no data baked in</span>'; return; }
   try{ render(); }
   catch(e){ console.error('render failed',e);
     document.getElementById('stamp').innerHTML='<span class="err">render error — '+e.message+'</span>'; }
   if(location.protocol.startsWith('http')){
     // Served copy: ask the server for data. It refreshes only if stale.
-    load(true,false).then(d=>{ if(!DATA||d.generated_at>DATA.generated_at){DATA=d;render();} })
+    load(true,false).then(d=>{ if(!ROOT||d.generated_at>ROOT.generated_at){setRoot(d);render();} })
       .catch(()=>{});
   }
 })();
